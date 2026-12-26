@@ -1,0 +1,49 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The site lives in public/ and index.html references /styles.css and
+      # /app.js from the server root. On GitHub Pages the site is served
+      # under /Jarvis/, so make those paths relative for the Pages copy.
+      # The committed files stay untouched for the Node server.
+      - name: Fix asset paths for GitHub Pages subpath
+        run: |
+          sed -i 's|href="/styles.css"|href="styles.css"|g; s|src="/app.js"|src="app.js"|g' public/index.html
+          grep -o 'href="[^"]*"' public/index.html
+          grep -o 'src="[^"]*"' public/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
